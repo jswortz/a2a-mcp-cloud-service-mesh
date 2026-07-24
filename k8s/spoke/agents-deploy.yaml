@@ -48,13 +48,13 @@ spec:
       serviceAccountName: sub-agent-sa
       containers:
         - name: sub-agent
-          image: gcr.io/agent-spoke/sub-agent-worker:latest
+          image: us-west1-docker.pkg.dev/wortz-project-352116/a2a-repo/sub-agent-worker:latest
           imagePullPolicy: Always
           ports:
             - containerPort: 8081
           env:
             - name: MCP_TOOL_URL
-              value: "http://mcp-enterprise-service.shared-tools.svc.clusterset.local:8080"
+              value: "http://35.252.137.223:31917"
             - name: SPIFFE_ID
               value: "spiffe://agent-spoke.svc.id.goog/ns/ai-agents/sa/sub-agent-sa"
 ---
@@ -91,7 +91,7 @@ spec:
       serviceAccountName: orchestrator-sa
       containers:
         - name: orchestrator
-          image: gcr.io/agent-spoke/orchestrator-agent:latest
+          image: us-west1-docker.pkg.dev/wortz-project-352116/a2a-repo/orchestrator-agent:latest
           imagePullPolicy: Always
           ports:
             - containerPort: 8082
@@ -99,7 +99,7 @@ spec:
             - name: SUBAGENT_A2A_URL
               value: "http://sub-agent-service.ai-agents.svc.cluster.local:8081"
             - name: MCP_TOOL_URL
-              value: "http://mcp-enterprise-service.shared-tools.svc.clusterset.local:8080"
+              value: "http://35.252.137.223:31917"
 ---
 apiVersion: v1
 kind: Service

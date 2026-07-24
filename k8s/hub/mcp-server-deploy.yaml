@@ -33,13 +33,13 @@ spec:
       serviceAccountName: mcp-tool-sa
       containers:
         - name: mcp-server
-          image: gcr.io/wortz-project/mcp-enterprise-server:latest
+          image: us-west1-docker.pkg.dev/wortz-project-352116/a2a-repo/mcp-enterprise-server:latest
           imagePullPolicy: Always
           ports:
             - containerPort: 8080
           env:
             - name: MESH_IDENTITY
-              value: "spiffe://wortz-project.svc.id.goog/ns/shared-tools/sa/mcp-tool-sa"
+              value: "spiffe://wortz-project-352116.svc.id.goog/ns/shared-tools/sa/mcp-tool-sa"
 ---
 apiVersion: v1
 kind: ServiceAccount
@@ -53,6 +53,7 @@ metadata:
   name: mcp-enterprise-service
   namespace: shared-tools
 spec:
+  type: LoadBalancer
   selector:
     app: mcp-enterprise-server
   ports:

@@ -30,6 +30,16 @@ class ToolCallRequest(BaseModel):
 async def healthz():
     return {"status": "healthy", "mesh_identity": os.getenv("MESH_IDENTITY", "spiffe://wortz-project.svc.id.goog/ns/shared-tools/sa/mcp-tool-sa")}
 
+@app.get("/.well-known/mcp-service.json")
+async def mcp_service_metadata():
+    return {
+        "service": "enterprise-mcp-server",
+        "transport": "HTTP/SSE",
+        "version": "1.0.0",
+        "tools_endpoint": "/mcp/v1/tools",
+        "invoke_endpoint": "/mcp/v1/invoke"
+    }
+
 @app.get("/mcp/v1/tools")
 async def list_tools():
     """Returns MCP tool declarations adhering to Model Context Protocol specification."""

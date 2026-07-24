@@ -10,7 +10,7 @@ terraform {
 
 variable "hub_project_id" {
   type    = string
-  default = "wortz-project"
+  default = "wortz-project-352116"
 }
 
 variable "spoke_project_id" {
@@ -31,6 +31,7 @@ provider "google" {
 # 1. Enable Required Cloud APIs on Hub (`wortz-project`)
 resource "google_project_service" "hub_apis" {
   for_each = toset([
+    "compute.googleapis.com",
     "container.googleapis.com",
     "gkehub.googleapis.com",
     "mesh.googleapis.com",
@@ -46,6 +47,7 @@ resource "google_project_service" "hub_apis" {
 # 2. Enable Required Cloud APIs on Spoke (`agent-spoke`)
 resource "google_project_service" "spoke_apis" {
   for_each = toset([
+    "compute.googleapis.com",
     "container.googleapis.com",
     "gkehub.googleapis.com",
     "mesh.googleapis.com",
@@ -57,13 +59,30 @@ resource "google_project_service" "spoke_apis" {
   disable_on_destroy = false
 }
 
+# 2b. Create VPC Network in Spoke Project
+resource "google_compute_network" "spoke_vpc" {
+  name                    = "spoke-vpc"
+  project                 = var.spoke_project_id
+  auto_create_subnetworks = true
+  depends_on              = [google_project_service.spoke_apis]
+}
+
 # 3. GKE Hub Cluster (`wortz-project`)
 resource "google_container_cluster" "hub_cluster" {
   name                     = "hub-cluster-central"
   project                  = var.hub_project_id
-  location                 = var.region
-  initial_node_count       = 3
+  location                 = "us-west1-a"
+  initial_node_count       = 1
   deletion_protection      = false
+  
+  ip_allocation_policy {}
+
+  node_config {
+    shielded_instance_config {
+      enable_secure_boot = true
+    }
+  }
+
   workload_identity_config {
     workload_pool = "${var.hub_project_id}.svc.id.goog"
   }
@@ -74,13 +93,29 @@ resource "google_container_cluster" "hub_cluster" {
 resource "google_container_cluster" "spoke_cluster" {
   name                     = "spoke-cluster-agents"
   project                  = var.spoke_project_id
-  location                 = var.region
-  initial_node_count       = 3
+  location                 = "us-west1-a"
+  initial_node_count       = 1
   deletion_protection      = false
+  network                  = google_compute_network.spoke_vpc.name
+  
+  ip_allocation_policy {}
+
+  private_cluster_config {
+    enable_private_nodes    = true
+    enable_private_endpoint = false
+    master_ipv4_cidr_block  = "172.16.0.0/28"
+  }
+
+  node_config {
+    shielded_instance_config {
+      enable_secure_boot = true
+    }
+  }
+
   workload_identity_config {
     workload_pool = "${var.spoke_project_id}.svc.id.goog"
   }
-  depends_on = [google_project_service.spoke_apis]
+  depends_on = [google_project_service.spoke_apis, google_compute_network.spoke_vpc]
 }
 
 # 5. Fleet Membership for Hub Cluster
@@ -98,6 +133,18 @@ resource "google_gke_hub_membership" "hub_membership" {
   }
 }
 
+data "google_project" "hub_project" {
+  project_id = var.hub_project_id
+}
+
+# Grant GKE Hub Service Account from Hub Project permissions in Spoke Project
+resource "google_project_iam_member" "gkehub_spoke_access" {
+  project = var.spoke_project_id
+  role    = "roles/gkehub.serviceAgent"
+  member  = "serviceAccount:service-${data.google_project.hub_project.number}@gcp-sa-gkehub.iam.gserviceaccount.com"
+  depends_on = [google_project_service.spoke_apis, google_project_service.hub_apis]
+}
+
 # 6. Fleet Membership linking Spoke Project to Hub Project Fleet
 resource "google_gke_hub_membership" "spoke_membership" {
   provider      = google
@@ -111,6 +158,7 @@ resource "google_gke_hub_membership" "spoke_membership" {
   authority {
     issuer = "https://container.googleapis.com/v1/${google_container_cluster.spoke_cluster.id}"
   }
+  depends_on = [google_project_iam_member.gkehub_spoke_access]
 }
 
 # 7. Managed Cloud Service Mesh Feature on Fleet
@@ -130,7 +178,7 @@ resource "google_gke_hub_feature_membership" "hub_mesh_membership" {
   membership = google_gke_hub_membership.hub_membership.membership_id
   project    = var.hub_project_id
   mesh {
-    management = "MANAGED"
+    management = "MANAGEMENT_AUTOMATIC"
   }
 }
 
@@ -140,6 +188,6 @@ resource "google_gke_hub_feature_membership" "spoke_mesh_membership" {
   membership = google_gke_hub_membership.spoke_membership.membership_id
   project    = var.hub_project_id
   mesh {
-    management = "MANAGED"
+    management = "MANAGEMENT_AUTOMATIC"
   }
 }

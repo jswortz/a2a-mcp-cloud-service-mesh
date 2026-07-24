@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-HUB_PROJECT="wortz-project"
+HUB_PROJECT="wortz-project-352116"
 SPOKE_PROJECT="agent-spoke"
-REGION="us-central1"
+ZONE="us-west1-a"
 
 echo "=========================================================================="
 echo "  Deploying Enterprise A2A + MCP Architecture over Cloud Service Mesh"
 echo "  Hub Project:   ${HUB_PROJECT}"
 echo "  Spoke Project: ${SPOKE_PROJECT}"
-echo "  Region:        ${REGION}"
+echo "  Zone:          ${ZONE}"
 echo "=========================================================================="
 
 # Step 1: Build & Push Docker Container Images
@@ -29,12 +29,12 @@ gcloud builds submit src/orchestrator_agent \
 
 # Step 2: Deploy Central MCP Tool in Hub (`wortz-project`)
 echo "[2/4] Deploying Enterprise MCP Tool to Hub Cluster..."
-gcloud container clusters get-credentials hub-cluster-central --region="${REGION}" --project="${HUB_PROJECT}"
+gcloud container clusters get-credentials hub-cluster-central --zone="${ZONE}" --project="${HUB_PROJECT}"
 kubectl apply -f k8s/hub/mcp-server-deploy.yaml
 
 # Step 3: Deploy AI Agents in Spoke (`agent-spoke`)
 echo "[3/4] Deploying A2A Agents to Spoke Cluster..."
-gcloud container clusters get-credentials spoke-cluster-agents --region="${REGION}" --project="${SPOKE_PROJECT}"
+gcloud container clusters get-credentials spoke-cluster-agents --zone="${ZONE}" --project="${SPOKE_PROJECT}"
 kubectl apply -f k8s/spoke/agents-deploy.yaml
 
 # Step 4: Verification smoke test

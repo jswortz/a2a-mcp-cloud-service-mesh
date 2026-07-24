@@ -1,0 +1,88 @@
+{
+  "timestamp": "2026-07-24T18:46:43Z",
+  "verification_level": "LEVEL_3_LIVE_RUNTIME",
+  "status": "PASSED",
+  "mcp_tools_discovered": [
+    "lookup_customer_account",
+    "audit_compliance_status"
+  ],
+  "a2a_subagent_card": {
+    "name": "risk-assessor-subagent",
+    "description": "Specialized domain sub-agent performing financial risk scoring and compliance verification via central MCP tools.",
+    "version": "1.0.0",
+    "protocol": "A2A-v1.0",
+    "capabilities": {
+      "transports": [
+        "HTTP_JSON",
+        "HTTP_SSE"
+      ],
+      "streaming": false,
+      "push_notifications": false
+    },
+    "skills": [
+      {
+        "id": "financial_risk_scoring",
+        "name": "Financial Risk Scoring",
+        "description": "Queries central enterprise customer accounts via MCP lookup and outputs LOW/MEDIUM/HIGH risk tier."
+      }
+    ],
+    "endpoints": {
+      "agent_card": "/.well-known/agent-card.json",
+      "delegate": "/a2a/v1/delegate",
+      "healthz": "/healthz"
+    }
+  },
+  "end_to_end_payload": {
+    "workflow_trace_id": "807c5d1d-52e5-4bc3-bebd-4625d5137a16",
+    "customer_id": "CUST-1001",
+    "a2a_protocol_verification": {
+      "agent_card_discovered": true,
+      "remote_agent_card": {
+        "name": "risk-assessor-subagent",
+        "description": "Specialized domain sub-agent performing financial risk scoring and compliance verification via central MCP tools.",
+        "version": "1.0.0",
+        "protocol": "A2A-v1.0",
+        "capabilities": {
+          "transports": [
+            "HTTP_JSON",
+            "HTTP_SSE"
+          ],
+          "streaming": false,
+          "push_notifications": false
+        },
+        "skills": [
+          {
+            "id": "financial_risk_scoring",
+            "name": "Financial Risk Scoring",
+            "description": "Queries central enterprise customer accounts via MCP lookup and outputs LOW/MEDIUM/HIGH risk tier."
+          }
+        ],
+        "endpoints": {
+          "agent_card": "/.well-known/agent-card.json",
+          "delegate": "/a2a/v1/delegate",
+          "healthz": "/healthz"
+        }
+      },
+      "protocol_version": "A2A-v1.0"
+    },
+    "a2a_delegation_stage": {
+      "protocol": "A2A-HTTP/mTLS",
+      "worker_agent": "spiffe://agent-spoke.svc.id.goog/ns/ai-agents/sa/sub-agent-sa",
+      "summary": "Customer 'Acme Global' assessed at LOW risk profile.",
+      "adk_framework_native": true
+    },
+    "mcp_tool_execution_stage": {
+      "protocol": "Model-Context-Protocol/HTTP-SSE",
+      "hub_project": "wortz-project",
+      "compliance_verified": true,
+      "approval_required": false,
+      "auditor_identity": "spiffe://wortz-project.svc.id.goog/ns/shared-tools/sa/mcp-tool-sa"
+    },
+    "deployment_target_support": [
+      "agent_runtime",
+      "cloud_run",
+      "gke"
+    ],
+    "zero_trust_mesh_status": "ENFORCED_WITH_MTLS_AND_AUTHORIZATION_POLICY"
+  }
+}
