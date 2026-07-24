@@ -1,0 +1,90 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: shared-tools
+  labels:
+    istio-injection: enabled
+---
+apiVersion: security.istio.io/v1beta1
+kind: PeerAuthentication
+metadata:
+  name: default-strict-mtls
+  namespace: shared-tools
+spec:
+  mtls:
+    mode: STRICT
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mcp-enterprise-server
+  namespace: shared-tools
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: mcp-enterprise-server
+  template:
+    metadata:
+      labels:
+        app: mcp-enterprise-server
+        version: v1
+    spec:
+      serviceAccountName: mcp-tool-sa
+      containers:
+        - name: mcp-server
+          image: gcr.io/wortz-project/mcp-enterprise-server:latest
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 8080
+          env:
+            - name: MESH_IDENTITY
+              value: "spiffe://wortz-project.svc.id.goog/ns/shared-tools/sa/mcp-tool-sa"
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: mcp-tool-sa
+  namespace: shared-tools
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mcp-enterprise-service
+  namespace: shared-tools
+spec:
+  selector:
+    app: mcp-enterprise-server
+  ports:
+    - name: http-mcp
+      port: 8080
+      targetPort: 8080
+---
+# Cloud Service Mesh Multi-Cluster Fleet Export
+apiVersion: net.gke.io/v1
+kind: ServiceExport
+metadata:
+  name: mcp-enterprise-service
+  namespace: shared-tools
+---
+# Zero-Trust Authorization Policy: Only permit specific Spoke AI Agent ServiceAccounts to call MCP tools
+apiVersion: security.istio.io/v1beta1
+kind: AuthorizationPolicy
+metadata:
+  name: restrict-mcp-access-to-spoke-agents
+  namespace: shared-tools
+spec:
+  selector:
+    matchLabels:
+      app: mcp-enterprise-server
+  action: ALLOW
+  rules:
+    - from:
+        - source:
+            principals:
+              - "spiffe://agent-spoke.svc.id.goog/ns/ai-agents/sa/orchestrator-sa"
+              - "spiffe://agent-spoke.svc.id.goog/ns/ai-agents/sa/sub-agent-sa"
+      to:
+        - operation:
+            methods: ["GET", "POST"]
+            paths: ["/mcp/v1/*", "/healthz"]

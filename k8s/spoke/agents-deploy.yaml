@@ -1,0 +1,136 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ai-agents
+  labels:
+    istio-injection: enabled
+---
+apiVersion: security.istio.io/v1beta1
+kind: PeerAuthentication
+metadata:
+  name: spoke-strict-mtls
+  namespace: ai-agents
+spec:
+  mtls:
+    mode: STRICT
+---
+# Service Account for Master Orchestrator
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: orchestrator-sa
+  namespace: ai-agents
+---
+# Service Account for Worker Sub-Agent
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: sub-agent-sa
+  namespace: ai-agents
+---
+# Downstream Domain Sub-Agent (A2A Participant)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sub-agent-worker
+  namespace: ai-agents
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: sub-agent-worker
+  template:
+    metadata:
+      labels:
+        app: sub-agent-worker
+        version: v1
+    spec:
+      serviceAccountName: sub-agent-sa
+      containers:
+        - name: sub-agent
+          image: gcr.io/agent-spoke/sub-agent-worker:latest
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 8081
+          env:
+            - name: MCP_TOOL_URL
+              value: "http://mcp-enterprise-service.shared-tools.svc.clusterset.local:8080"
+            - name: SPIFFE_ID
+              value: "spiffe://agent-spoke.svc.id.goog/ns/ai-agents/sa/sub-agent-sa"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: sub-agent-service
+  namespace: ai-agents
+spec:
+  selector:
+    app: sub-agent-worker
+  ports:
+    - name: http-a2a
+      port: 8081
+      targetPort: 8081
+---
+# Master Orchestrator Deployment
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: orchestrator-agent
+  namespace: ai-agents
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: orchestrator-agent
+  template:
+    metadata:
+      labels:
+        app: orchestrator-agent
+        version: v1
+    spec:
+      serviceAccountName: orchestrator-sa
+      containers:
+        - name: orchestrator
+          image: gcr.io/agent-spoke/orchestrator-agent:latest
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 8082
+          env:
+            - name: SUBAGENT_A2A_URL
+              value: "http://sub-agent-service.ai-agents.svc.cluster.local:8081"
+            - name: MCP_TOOL_URL
+              value: "http://mcp-enterprise-service.shared-tools.svc.clusterset.local:8080"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: orchestrator-service
+  namespace: ai-agents
+spec:
+  selector:
+    app: orchestrator-agent
+  ports:
+    - name: http-api
+      port: 8082
+      targetPort: 8082
+---
+# A2A Mesh Authorization: Only Master Orchestrator SA can trigger sub-agent delegation
+apiVersion: security.istio.io/v1beta1
+kind: AuthorizationPolicy
+metadata:
+  name: restrict-a2a-delegation-policy
+  namespace: ai-agents
+spec:
+  selector:
+    matchLabels:
+      app: sub-agent-worker
+  action: ALLOW
+  rules:
+    - from:
+        - source:
+            principals:
+              - "spiffe://agent-spoke.svc.id.goog/ns/ai-agents/sa/orchestrator-sa"
+      to:
+        - operation:
+            methods: ["POST"]
+            paths: ["/a2a/v1/delegate"]
