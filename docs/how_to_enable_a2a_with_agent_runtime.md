@@ -21,20 +21,18 @@ This guide provides a comprehensive overview of how to build, deploy, and verify
 
 When multiple specialized agents must collaborate across boundaries (e.g., an **Orchestrator Agent** delegating financial analysis to a **Risk Assessor Sub-Agent**), they use the open **Agent-to-Agent (A2A)** protocol.
 
-```
-                      AGENT ENGINE RUNTIME (GCP)
-  ┌─────────────────────────────────────────────────────────────────┐
-  │                                                                 │
-  │  ┌─────────────────────────┐        A2A        ┌──────────────┐ │
-  │  │ Orchestrator Agent      │ ────────────────► │ Sub-Agent    │ │
-  │  │ (Agent Runtime)         │ HTTP/JSON or SSE  │ (A2A Worker) │ │
-  │  └─────────────────────────┘                   └──────────────┘ │
-  └─────────────────────────────────────────────────────────────────┘
-                                      │
-                                      ▼ (Remote MCP Invocation)
-  ┌─────────────────────────────────────────────────────────────────┐
-  │ Central Enterprise MCP Tool Server (HTTP/SSE Transport)         │
-  └─────────────────────────────────────────────────────────────────┘
+```mermaid
+graph TD
+    subgraph ENGINE["VERTEX AI AGENT ENGINE RUNTIME (GCP)"]
+        ORCH["Orchestrator Agent<br/>(Agent Runtime)"] -- "A2A Protocol<br/>HTTP/JSON or SSE" --> SUB["Sub-Agent<br/>(A2A Worker)"]
+    end
+    ORCH -- "Remote MCP Invocation<br/>POST /mcp/v1/invoke" --> MCP["Central Enterprise MCP Tool Server<br/>(HTTP/SSE Transport)"]
+    SUB -- "Remote MCP Invocation" --> MCP
+
+    style ENGINE fill:#0b0f19,stroke:#8E24AA,stroke-width:2px,color:#fff
+    style ORCH fill:#1e293b,stroke:#4285F4,color:#fff
+    style SUB fill:#1e293b,stroke:#00C853,color:#fff
+    style MCP fill:#0f172a,stroke:#FF6D00,color:#fff
 ```
 
 ### Key Differences between Registration Types

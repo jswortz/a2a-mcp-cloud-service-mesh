@@ -19,34 +19,26 @@ This enterprise reference architecture guide explains how **Google Cloud Service
 
 The environment spans two distinct Google Cloud projects configured as a **GKE Fleet Hub-and-Spoke**:
 
-```
-                       HUB PROJECT: `wortz-project`
-  ┌──────────────────────────────────────────────────────────────────────────┐
-  │  Fleet Host & Multi-Project Service Mesh Control Plane                   │
-  │                                                                          │
-  │  Namespace: `shared-tools`                                               │
-  │  ┌────────────────────────────────────────────────────────────────────┐  │
-  │  │ Central Enterprise MCP Tool Server (HTTP/SSE Transport)            │  │
-  │  │ Pod ServiceAccount: `mcp-tool-sa`                                  │  │
-  │  │ Port: 8080 (endpoints: /mcp/v1/tools, /mcp/v1/invoke)              │  │
-  │  └────────────────────────────────────────────────────────────────────┘  │
-  └──────────────────────────────────────────────────────────────────────────┘
-                                       ▲
-                                       │  Cross-Project Fleet mTLS
-                                       │  Enforced by Cloud Service Mesh
-                                       │  Host: *.shared-tools.svc.clusterset.local
-                                       ▼
-                      SPOKE PROJECT: `agent-spoke`
-  ┌──────────────────────────────────────────────────────────────────────────┐
-  │  Fleet Member Cluster                                                    │
-  │                                                                          │
-  │  Namespace: `ai-agents`                                                  │
-  │  ┌────────────────────────────┐    A2A Protocol   ┌────────────────────┐ │
-  │  │ Master Orchestrator Agent  │ ────────────────► │ Domain Sub-Agent   │ │
-  │  │ SA: `orchestrator-sa`      │  HTTP/mTLS Port   │ SA: `sub-agent-sa` │ │
-  │  │ Port: 8082                 │  /a2a/v1/delegate │ Port: 8081         │ │
-  │  └────────────────────────────┘                   └────────────────────┘ │
-  └──────────────────────────────────────────────────────────────────────────┘
+![Google Cloud Service Mesh Hub-and-Spoke Enterprise Architecture](images/csm_hub_spoke_architecture.jpg)
+
+```mermaid
+graph TD
+    subgraph HUB["HUB PROJECT: wortz-project (Fleet Host & Control Plane)"]
+        subgraph SHARED["Namespace: shared-tools"]
+            MCP["Central Enterprise MCP Tool Server (HTTP/SSE Transport)<br/>Pod SA: mcp-tool-sa | Port: 8080"]
+        end
+    end
+
+    subgraph SPOKE["SPOKE PROJECT: agent-spoke (Fleet Member Cluster)"]
+        subgraph AGENTS["Namespace: ai-agents"]
+            ORCH["Master Orchestrator Agent<br/>SA: orchestrator-sa | Port: 8082"]
+            SUB["Domain Sub-Agent<br/>SA: sub-agent-sa | Port: 8081"]
+        end
+    end
+
+    ORCH -- "A2A Protocol (HTTP/mTLS Port)<br/>POST /a2a/v1/delegate" --> SUB
+    ORCH -- "Cross-Project Fleet mTLS<br/>Host: *.shared-tools.svc.clusterset.local" --> MCP
+    SUB -- "Cross-Project Fleet mTLS<br/>POST /mcp/v1/invoke" --> MCP
 ```
 
 - **Hub Project (`wortz-project`)**: Hosts enterprise governance tools, datastores, and central Remote MCP servers accessible by multiple downstream agent spoke projects.

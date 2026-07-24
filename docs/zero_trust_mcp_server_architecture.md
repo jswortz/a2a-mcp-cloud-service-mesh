@@ -32,13 +32,18 @@ In enterprise cloud architecture, thousands of concurrent AI agents running acro
 
 ## 2. HTTP/SSE Transport Architecture
 
-```
-                                    GOOGLE CLOUD SERVICE MESH
-  ┌───────────────────────┐             (Envoy Sidecar)             ┌─────────────────────────┐
-  │ ADK Agent             │  POST /mcp/v1/invoke (TLS mTLS)          │ Enterprise MCP Server    │
-  │ (Orchestrator Pod)    │ ───────────────────────────────────────►│ FastAPI / Uvicorn       │
-  │                       │  X-Forwarded-Client-Cert Header         │ Port: 8080              │
-  └───────────────────────┘                                         └─────────────────────────┘
+```mermaid
+sequenceDiagram
+    autonumber
+    participant Agent as ADK Agent<br/>(Orchestrator Pod)
+    participant Envoy as Envoy Proxy Sidecar<br/>(Google Cloud Service Mesh)
+    participant MCP as Enterprise MCP Server<br/>(FastAPI / Uvicorn Port 8080)
+
+    Agent->>Envoy: POST /mcp/v1/invoke
+    note over Envoy: Validates SPIFFE Client SVID & attaches<br/>x-forwarded-client-cert header
+    Envoy->>+MCP: POST /mcp/v1/invoke (Mutual TLS Handshake Verified)
+    MCP-->>-Envoy: JSON Tool Execution Result
+    Envoy-->>Agent: JSON Response
 ```
 
 The server exposes three foundational HTTP endpoints:

@@ -16,35 +16,32 @@ An enterprise production blueprint demonstrating how to architect, secure, and d
 
 ### Cross-Project Communication Topology
 
-```
-                       HUB PROJECT: `wortz-project`
-  ┌──────────────────────────────────────────────────────────────────────────┐
-  │  Fleet Host & Multi-Project Service Mesh Control Plane                   │
-  │                                                                          │
-  │  Namespace: `shared-tools` (Istio Injection Enabled)                      │
-  │  ┌────────────────────────────────────────────────────────────────────┐  │
-  │  │ Central Enterprise Database & Analytics MCP Tool Server (HTTP/SSE) │  │
-  │  │ Kubernetes ServiceAccount: `mcp-tool-sa`                           │  │
-  │  │ SPIFFE Identity: spiffe://wortz-project.svc.id.goog/...           │  │
-  │  │ Exposed Endpoints: /mcp/v1/tools, /mcp/v1/invoke                    │  │
-  │  └────────────────────────────────────────────────────────────────────┘  │
-  └──────────────────────────────────────────────────────────────────────────┘
-                                       ▲
-                                       │  Cross-Project Fleet mTLS (STRICT)
-                                       │  Enforced by Cloud Service Mesh & Envoy
-                                       │  DNS: *.shared-tools.svc.clusterset.local
-                                       ▼
-                      SPOKE PROJECT: `agent-spoke`
-  ┌──────────────────────────────────────────────────────────────────────────┐
-  │  Fleet Member Cluster                                                    │
-  │                                                                          │
-  │  Namespace: `ai-agents` (Istio Injection Enabled)                        │
-  │  ┌────────────────────────────┐    A2A Protocol   ┌────────────────────┐ │
-  │  │ Master Orchestrator Agent  │ ────────────────► │ Domain Sub-Agent   │ │
-  │  │ (Delegates tasks & tools)  │   (HTTP/mTLS)     │ (Risk Evaluator)   │ │
-  │  │ SA: `orchestrator-sa`      │  /a2a/v1/delegate │ SA: `sub-agent-sa`  │ │
-  │  └────────────────────────────┘                   └────────────────────┘ │
-  └──────────────────────────────────────────────────────────────────────────┘
+```mermaid
+graph TD
+    subgraph HUB["HUB PROJECT: wortz-project (Fleet Host & Control Plane)"]
+        subgraph SHARED["Namespace: shared-tools (Istio Injection Enabled)"]
+            MCP["Central Enterprise Database & Analytics MCP Tool Server<br/>(HTTP/SSE Transport | Port 8080)<br/>SA: mcp-tool-sa | SPIFFE: spiffe://wortz-project.svc.id.goog/..."]
+        end
+    end
+
+    subgraph SPOKE["SPOKE PROJECT: agent-spoke (Fleet Member Cluster)"]
+        subgraph AGENTS["Namespace: ai-agents (Istio Injection Enabled)"]
+            ORCH["Master Orchestrator Agent<br/>(Delegates tasks & tools)<br/>SA: orchestrator-sa"]
+            SUB["Domain Risk Sub-Agent<br/>(Risk Evaluator)<br/>SA: sub-agent-sa"]
+        end
+    end
+
+    ORCH -- "A2A Protocol (HTTP/mTLS)<br/>POST /a2a/v1/delegate" --> SUB
+    ORCH -- "Cross-Project Fleet mTLS (STRICT)<br/>DNS: *.shared-tools.svc.clusterset.local" --> MCP
+    SUB -- "Cross-Project Fleet mTLS (STRICT)<br/>POST /mcp/v1/invoke" --> MCP
+
+    style HUB fill:#0b0f19,stroke:#4285F4,stroke-width:2px,color:#fff
+    style SPOKE fill:#0b0f19,stroke:#4285F4,stroke-width:2px,color:#fff
+    style SHARED fill:#1e293b,stroke:#00C853,stroke-width:1px,color:#fff
+    style AGENTS fill:#1e293b,stroke:#00C853,stroke-width:1px,color:#fff
+    style MCP fill:#0f172a,stroke:#3b82f6,color:#fff
+    style ORCH fill:#0f172a,stroke:#8b5cf6,color:#fff
+    style SUB fill:#0f172a,stroke:#ec4899,color:#fff
 ```
 
 ---
